@@ -1,5 +1,4 @@
-# Task-Reclaimer
-The following is an application built to efficiently optimize our workflow. Its use case of practice is suitable for everyone: from regular people to professionals. Through the app, you'll be able to introduce your tasks, add new ones, set up their allocated time, manage their status, and wrap up by a synthesis on a daily and weekly basis.
+# Task Reclaimer
 
 Set a time budget for each recurring task, run a timer while you work, and see where your hours go.
 
@@ -12,6 +11,7 @@ Task Reclaimer compares **planned** time with **actual** time. Tasks that run ov
 - Manual +5 / −5 minute corrections and a Done toggle
 - Daily summary: budgeted, spent, leaked, reclaimed
 - Weekly view: budget vs. actual chart, biggest leak, per-task table
+- CSV export of the last 7 days (one row per day and task)
 - Light and dark themes (follows your system setting)
 - No build step, no dependencies, no account. Data stays in your browser (`localStorage`).
 
@@ -43,11 +43,12 @@ CHANGELOG.md          release history
 
 ## Data and privacy
 
-Everything is stored in your browser's `localStorage` under the keys `tr.data` (tasks and history) and `tr.running` (the active timer). Clearing site data deletes it. There is no export yet; see the roadmap.
+Everything is stored in your browser's `localStorage` under the keys `tr.data` (tasks and history) and `tr.running` (the active timer). Clearing site data deletes it. Use **Export CSV** on the Week tab to download the last 7 days.
 
 ## Roadmap
 
-- [ ] CSV export
+- [x] CSV export (last 7 days)
+- [ ] CSV export of a custom date range
 - [ ] Reorder tasks
 - [ ] Alert when a task reaches its budget
 - [ ] Monthly trend view
