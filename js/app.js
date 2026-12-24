@@ -226,7 +226,7 @@
 
   /* ---------- week view ---------- */
   function weekModel() {
-    const days = [], now = new Date(), tasks = new Map();
+    const days = [], now = new Date(), tasks = new Map(), rows = [];
     for (let n = 6; n >= 0; n--) { const d = new Date(now); d.setDate(d.getDate() - n); days.push({ date: ymd(d), label: DAYN[dow(d)], today: n === 0, planned: 0, actual: 0 }); }
     let any = false;
     days.forEach(day => {
@@ -239,6 +239,7 @@
       ids.forEach(id => {
         const pl = (planned[id] || 0) * 60, ac = actual[id] || 0;
         p += pl; a += ac;
+        rows.push({ date: day.date, name: names[id] || (S.tasks.get(id) && S.tasks.get(id).name) || "Removed task", planned: pl, actual: ac, done: !!done[id] });
         const e = tasks.get(id) || { id, name: names[id] || (S.tasks.get(id) && S.tasks.get(id).name) || "Removed task", planned: 0, actual: 0, leak: 0, saved: 0 };
         e.planned += pl; e.actual += ac;
         if (ac - pl > 60) e.leak += ac - pl;
@@ -248,7 +249,36 @@
       day.planned = p / 60; day.actual = a / 60;
       if (ids.size) any = true;
     });
-    return { days, tasks: [...tasks.values()], any };
+    return { days, tasks: [...tasks.values()], rows, any };
+  }
+
+  /* ---------- CSV export (last 7 days, one row per day and task) ---------- */
+  S.csvSep = (1.5).toLocaleString().includes(",") ? ";" : ",";
+  const hm = min => Math.floor(min / 60) + ":" + pad(min % 60);
+  function csvCell(v, sep, isText) {
+    let t = String(v);
+    if (isText && /^[=+\-@\t\r]/.test(t)) t = "'" + t; // stop spreadsheets running a task name as a formula
+    return (t.includes(sep) || /["\n\r]/.test(t) || t !== t.trim()) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  function buildCsv(rows, sep) {
+    const head = ["date", "task", "budget_min", "spent_min", "over_min", "budget_h:mm", "spent_h:mm", "over_h:mm", "done"];
+    const lines = [head.join(sep)];
+    rows.slice().sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name)).forEach(r => {
+      const b = Math.round(r.planned / 60), sp = Math.round(r.actual / 60), over = Math.max(0, sp - b);
+      lines.push([csvCell(r.date, sep), csvCell(r.name, sep, true), b, sp, over, hm(b), hm(sp), hm(over), r.done ? "yes" : "no"].join(sep));
+    });
+    return "\ufeff" + lines.join("\r\n") + "\r\n"; // BOM makes Excel read accents as UTF-8
+  }
+  function exportCsv() {
+    const m = weekModel();
+    if (!m.rows.length) { toast("Nothing to export yet."); return; }
+    const blob = new Blob([buildCsv(m.rows, S.csvSep)], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `task-reclaimer_${m.days[0].date}_to_${m.days[6].date}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("CSV downloaded.");
   }
   const short = m => m % 60 === 0 ? (m / 60) + "h" : m >= 60 ? Math.floor(m / 60) + "h" + pad(m % 60) : m + "m";
   function chartSvg(days) {
@@ -299,7 +329,10 @@
         <p class="muted" style="font-size:13px">Budget counts only the tasks you worked on or finished that day.</p>
       </section>
       <section class="panel" style="display:flex;flex-direction:column;gap:8px">
-        <h2>Where the hours went</h2>
+        <div class="section-head"><h2>Where the hours went</h2>
+          <div class="export"><label class="muted" for="csv-sep">Separator</label>
+            <select id="csv-sep"><option value=","${S.csvSep === "," ? " selected" : ""}>Comma</option><option value=";"${S.csvSep === ";" ? " selected" : ""}>Semicolon (Excel in many regions)</option></select>
+            <button class="btn small" data-act="export">Export CSV</button></div></div>
         <div class="table-scroll"><table>
           <thead><tr><th>Task</th><th>Budget</th><th>Spent</th><th>Leaked</th><th>Reclaimed</th></tr></thead>
           <tbody>${rows.map(t => `<tr><td>${esc(t.name)}</td><td class="num">${t.planned ? durS(t.planned) : "unplanned"}</td><td class="num">${durS(t.actual)}</td><td class="num ${t.leak ? "bad" : ""}">${t.leak ? "+" + durS(t.leak) : "0m"}</td><td class="num ${t.saved ? "good" : ""}">${t.saved ? "−" + durS(t.saved) : "0m"}</td></tr>`).join("")}</tbody>
@@ -384,8 +417,10 @@
       case "done": toggleDone(id); break;
       case "edit": fillEditor(S.tasks.get(id)); break;
       case "example": loadExamples(); break;
+      case "export": exportCsv(); break;
     }
   });
+  document.addEventListener("change", e => { if (e.target.id === "csv-sep") S.csvSep = e.target.value; });
   $("#f").addEventListener("submit", submitTask);
   $("#f-cancel").addEventListener("click", () => fillEditor(null));
   $("#f-del").addEventListener("click", deleteTask);
