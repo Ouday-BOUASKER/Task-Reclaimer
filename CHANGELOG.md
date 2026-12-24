@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Added
+- Export CSV button on the Week tab: last 7 days, one row per day and task
+- Columns for budget, spent and over-budget time, in minutes and in h:mm, plus a done flag
+- Separator choice (comma or semicolon), preset from the browser's regional settings, so the file opens in columns in Excel
+- UTF-8 byte order mark so accented task names display correctly in Excel
+- Task names that start with `=`, `+`, `-` or `@` are escaped to prevent spreadsheet formula injection
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
