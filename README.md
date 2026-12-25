@@ -11,6 +11,7 @@ Task Reclaimer compares **planned** time with **actual** time. Tasks that run ov
 - Manual +5 / −5 minute corrections and a Done toggle
 - Daily summary: budgeted, spent, leaked, reclaimed
 - Weekly view: budget vs. actual chart, biggest leak, per-task table
+- Budget alerts: banner, sound and optional desktop notification when a task reaches its budget
 - CSV export of the last 7 days (one row per day and task)
 - Light and dark themes (follows your system setting)
 - No build step, no dependencies, no account. Data stays in your browser (`localStorage`).
@@ -50,7 +51,7 @@ Everything is stored in your browser's `localStorage` under the keys `tr.data` (
 - [x] CSV export (last 7 days)
 - [ ] CSV export of a custom date range
 - [ ] Reorder tasks
-- [ ] Alert when a task reaches its budget
+- [x] Alert when a task reaches its budget
 - [ ] Monthly trend view
 - [ ] JSON backup and restore
 
