@@ -32,9 +32,91 @@
     } catch (e) {}
   }
   function saveRunning() {
-    try { S.running ? localStorage.setItem("tr.running", JSON.stringify(S.running)) : localStorage.removeItem("tr.running"); } catch (e) {}
+    try { S.running ? localStorage.setItem("tr.running", JSON.stringify({ id: S.running.id, start: S.running.start, date: S.running.date })) : localStorage.removeItem("tr.running"); } catch (e) {}
   }
   const elapsed = () => S.running ? Math.max(0, Math.round((Date.now() - S.running.start) / 1000)) : 0;
+
+
+  /* ---------- budget alerts ---------- */
+  S.settings = { sound: true, notify: false };
+  try { Object.assign(S.settings, JSON.parse(localStorage.getItem("tr.settings") || "{}")); } catch (e) {}
+  const saveSettings = () => { try { localStorage.setItem("tr.settings", JSON.stringify(S.settings)); } catch (e) {} };
+  const BASE_TITLE = document.title;
+  let audioCtx = null;
+  function unlockAudio() { // browsers only allow sound after a click or key press
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) {}
+  }
+  function beep() {
+    if (!S.settings.sound || !audioCtx) return;
+    try {
+      [0, 0.28, 0.56].forEach(off => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + off;
+        o.type = "sine"; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.25);
+      });
+    } catch (e) {}
+  }
+  function notify(title, body) {
+    if (S.settings.notify && "Notification" in window && Notification.permission === "granted") {
+      try { new Notification(title, { body, tag: "tr-budget" }); } catch (e) {}
+    }
+  }
+  function showAlert(task) {
+    const el = $("#alert");
+    el.innerHTML = `<div><p class="eyebrow">Budget reached</p><p class="headline" style="font-size:19px">${esc(task.name)}: your ${dur(task.budget)} are used up.</p></div>
+      <div class="btns"><button class="btn primary" data-act="stopdone">${ico.check}Finish task</button><button class="btn" data-act="stop">${ico.pause}Pause</button><button class="btn" data-act="dismiss">Keep going</button></div>`;
+    el.hidden = false;
+  }
+  function hideAlert() { S.alert = null; const el = $("#alert"); el.hidden = true; el.innerHTML = ""; document.title = BASE_TITLE; }
+  function syncAlert() { if (S.alert && !(S.running && S.running.id === S.alert.id)) hideAlert(); }
+  function fireAlert(task) {
+    S.alert = { id: task.id };
+    showAlert(task); beep();
+    document.title = "\u23F0 Time's up: " + task.name;
+    if (document.hidden) notify("Budget reached", `${task.name}: your ${dur(task.budget)} are used up.`);
+  }
+  /* Fires once, when a running task is seen below its budget and then reaches it. A timer already
+     past its budget when the page loads stays quiet. */
+  function checkBudget() {
+    if (!S.running) return;
+    const t = S.tasks.get(S.running.id);
+    if (!t) return;
+    if (spentFor(t.id, S.running.date) < t.budget * 60) { S.running.armed = true; return; }
+    if (S.running.armed) { S.running.armed = false; fireAlert(t); }
+  }
+  function testAlert() {
+    unlockAudio();
+    if (!S.settings.sound && !S.settings.notify) { toast("Both alerts are switched off."); return; }
+    beep(); notify("Task Reclaimer", "This is a test alert.");
+    toast("Test alert sent.");
+  }
+  function initAlertOptions() {
+    const snd = $("#opt-sound"), ntf = $("#opt-notify");
+    snd.checked = !!S.settings.sound;
+    const canNotify = "Notification" in window;
+    ntf.checked = canNotify && S.settings.notify && Notification.permission === "granted";
+    if (!canNotify) ntf.disabled = true;
+    snd.addEventListener("change", () => { S.settings.sound = snd.checked; saveSettings(); if (snd.checked) unlockAudio(); });
+    ntf.addEventListener("change", async () => {
+      if (!ntf.checked) { S.settings.notify = false; saveSettings(); return; }
+      let perm = Notification.permission;
+      if (perm === "default") { try { perm = await Notification.requestPermission(); } catch (e) {} }
+      S.settings.notify = perm === "granted";
+      ntf.checked = S.settings.notify;
+      if (!S.settings.notify) toast("Notifications are blocked. Allow them in your browser's site settings.");
+      saveSettings();
+    });
+    $("#opt-test").addEventListener("click", testAlert);
+    document.addEventListener("pointerdown", unlockAudio, { once: true });
+  }
 
   /* ---------- storage backends ---------- */
   function localStore() {
@@ -69,6 +151,7 @@
   }
   function startTimer(id) {
     stopTimer();
+    unlockAudio();
     S.running = { id, start: Date.now(), date: ymd(new Date()) };
     saveRunning(); render();
   }
@@ -205,6 +288,7 @@
   }
 
   function tick() {
+    checkBudget();
     if (!S.running || S.view !== "today") return;
     const t = S.tasks.get(S.running.id);
     const date = S.running.date;
@@ -397,6 +481,8 @@
   function render() {
     ["today", "week"].forEach(v => $("#tab-" + v).setAttribute("aria-selected", String(S.view === v)));
     $("#editor").hidden = S.view !== "today" || !S.ready;
+    $("#alerts").hidden = S.view !== "today" || !S.ready;
+    syncAlert();
     S.view === "today" ? renderToday() : renderWeek();
   }
 
@@ -418,6 +504,7 @@
       case "edit": fillEditor(S.tasks.get(id)); break;
       case "example": loadExamples(); break;
       case "export": exportCsv(); break;
+      case "dismiss": hideAlert(); break;
     }
   });
   document.addEventListener("change", e => { if (e.target.id === "csv-sep") S.csvSep = e.target.value; });
@@ -425,10 +512,11 @@
   $("#f-cancel").addEventListener("click", () => fillEditor(null));
   $("#f-del").addEventListener("click", deleteTask);
   setInterval(tick, 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); if (S.alert) document.title = BASE_TITLE; } });
 
   /* ---------- boot ---------- */
   buildEditor();
+  initAlertOptions();
   loadRunning();
   store = localStore();
   S.ready = true;
