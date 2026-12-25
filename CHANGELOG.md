@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+### Added
+- Budget alert: when a running task reaches its budget, a banner appears with Finish task, Pause and Keep going
+- Optional sound (three short beeps) and optional desktop notification when the tab is in the background
+- The browser tab title shows "Time's up" until the alert is dismissed
+- Alert settings and a Test alert button, remembered in the browser
+
+### Changed
+- The saved running timer now stores only the task, start time and date
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
