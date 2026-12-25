@@ -25,6 +25,8 @@
     </nav>
   </header>
 
+  <div id="alert" class="panel alertbar" role="alert" hidden></div>
+
   <main id="view" class="stack" style="gap:20px"></main>
 
   <section id="editor" class="panel">
@@ -49,6 +51,14 @@
         <button class="btn danger" type="button" id="f-del" hidden>Delete task</button>
       </div>
     </form>
+  </section>
+
+  <section id="alerts" class="panel stack" style="gap:10px">
+    <h2>Budget alerts</h2>
+    <p class="muted">Get told the moment a running task uses up its budget.</p>
+    <label class="check"><input type="checkbox" id="opt-sound"> Play a sound</label>
+    <label class="check"><input type="checkbox" id="opt-notify"> Show a desktop notification when this tab is in the background</label>
+    <div class="actions"><button class="btn small" type="button" id="opt-test">Test alert</button></div>
   </section>
 
   <p class="foot" id="foot">Connecting to your saved tasks…</p>
