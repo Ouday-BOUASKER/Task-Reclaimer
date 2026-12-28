@@ -127,6 +127,103 @@
     const flush = async () => { try { localStorage.setItem("tr.data", JSON.stringify({ tasks: [...S.tasks.values()], days: [...S.days.values()] })); } catch (e) { toast("This browser would not save your data."); } };
     return { kind: "local", saveTask: flush, removeTask: flush, saveDay: flush };
   }
+
+  /* ---------- JSON backup and restore ---------- */
+  const BACKUP_VERSION = 1;
+  const SAFE_ID = /^[A-Za-z0-9_-]{1,40}$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const safeKey = k => SAFE_ID.test(k) && k !== "__proto__";
+  const isObj = o => o && typeof o === "object" && !Array.isArray(o);
+
+  function cleanNumberMap(o, max) {
+    const out = {};
+    if (isObj(o)) Object.keys(o).forEach(k => { const v = o[k]; if (safeKey(k) && typeof v === "number" && isFinite(v) && v >= 0 && v <= max) out[k] = Math.round(v); });
+    return out;
+  }
+  function cleanTask(t) {
+    if (!isObj(t) || typeof t.id !== "string" || !safeKey(t.id) || typeof t.name !== "string") return null;
+    const name = t.name.trim().slice(0, 60), budget = Math.round(Number(t.budget));
+    if (!name || !(budget >= 1 && budget <= 720)) return null;
+    let days = Array.isArray(t.days) ? [...new Set(t.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : ALL;
+    if (!days.length) days = ALL;
+    return { id: t.id, name, budget, days, order: isFinite(t.order) ? t.order : Date.now(), createdAt: isFinite(t.createdAt) ? t.createdAt : Date.now() };
+  }
+  function cleanDay(d) {
+    if (!isObj(d) || typeof d.date !== "string" || !DATE_RE.test(d.date)) return null;
+    const [y, m, dd] = d.date.split("-").map(Number), chk = new Date(y, m - 1, dd);
+    if (chk.getFullYear() !== y || chk.getMonth() !== m - 1 || chk.getDate() !== dd) return null;
+    const names = {};
+    if (isObj(d.names)) Object.keys(d.names).forEach(k => { if (safeKey(k) && typeof d.names[k] === "string") names[k] = d.names[k].trim().slice(0, 60); });
+    const done = {};
+    if (isObj(d.done)) Object.keys(d.done).forEach(k => { if (safeKey(k) && d.done[k]) done[k] = true; });
+    return { date: d.date, actual: cleanNumberMap(d.actual, 86400), planned: cleanNumberMap(d.planned, 720), done, names };
+  }
+  /* Reads untrusted file text and returns clean tasks and days, or throws a message for the user. */
+  function parseBackup(text) {
+    if (text.length > 5e6) throw new Error("This file is too large to be a Task Reclaimer backup.");
+    let o;
+    try { o = JSON.parse(text); } catch (e) { throw new Error("This file is not a valid backup (it could not be read as JSON)."); }
+    if (!isObj(o) || o.app !== "task-reclaimer") throw new Error("This file is not a Task Reclaimer backup.");
+    if (typeof o.version !== "number" || o.version > BACKUP_VERSION) throw new Error("This backup was made by a newer version of the app.");
+    if (!Array.isArray(o.tasks) || !Array.isArray(o.days) || o.tasks.length > 500 || o.days.length > 3660) throw new Error("This backup has an unexpected structure.");
+    const tasks = o.tasks.map(cleanTask).filter(Boolean), days = o.days.map(cleanDay).filter(Boolean);
+    const skipped = (o.tasks.length - tasks.length) + (o.days.length - days.length);
+    if (!tasks.length && !days.length) throw new Error("This backup contains no usable tasks or history.");
+    return { tasks, days, skipped, exportedAt: typeof o.exportedAt === "string" ? o.exportedAt : "" };
+  }
+  function downloadBackup() {
+    const data = { app: "task-reclaimer", version: BACKUP_VERSION, exportedAt: new Date().toISOString(), tasks: [...S.tasks.values()], days: [...S.days.values()] };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `task-reclaimer-backup-${ymd(new Date())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    try { localStorage.setItem("tr.lastBackup", new Date().toISOString()); } catch (e) {}
+    updateBackupInfo(); toast("Backup downloaded.");
+  }
+  function updateBackupInfo() {
+    let last = null;
+    try { last = localStorage.getItem("tr.lastBackup"); } catch (e) {}
+    $("#backup-info").textContent = last ? "Last backup: " + new Date(last).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) + "." : "No backup yet.";
+  }
+  let pendingRestore = null;
+  async function chooseRestoreFile(file) {
+    try { pendingRestore = parseBackup(await file.text()); }
+    catch (e) { pendingRestore = null; $("#restore-box").hidden = true; toast(e.message || "Could not read this file."); return; }
+    const p = pendingRestore, when = p.exportedAt ? new Date(p.exportedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "unknown date";
+    const box = $("#restore-box");
+    box.innerHTML = `<p><b>Backup from ${esc(when)}:</b> ${p.tasks.length} task${p.tasks.length === 1 ? "" : "s"} and ${p.days.length} day${p.days.length === 1 ? "" : "s"} of history.${p.skipped ? ` ${p.skipped} invalid entr${p.skipped === 1 ? "y was" : "ies were"} skipped.` : ""}</p>
+      <p class="muted"><b>Replace</b> deletes your current data and uses the backup. <b>Merge</b> keeps your current data and adds whatever the backup has that you don't.</p>
+      <div class="actions"><button class="btn small primary" data-act="restore-replace">Replace my data</button><button class="btn small" data-act="restore-merge">Merge into my data</button><button class="btn small" data-act="restore-cancel">Cancel</button></div>`;
+    box.hidden = false;
+  }
+  function applyRestore(mode) {
+    const p = pendingRestore;
+    if (!p) return;
+    if (mode === "replace") {
+      if (S.running) { S.running = null; saveRunning(); }
+      S.tasks = new Map(p.tasks.map(t => [t.id, t]));
+      S.days = new Map(p.days.map(d => [d.date, d]));
+    } else {
+      p.tasks.forEach(t => { if (!S.tasks.has(t.id)) S.tasks.set(t.id, t); });
+      p.days.forEach(d => {
+        const cur = S.days.get(d.date);
+        if (!cur) { S.days.set(d.date, d); return; }
+        const m = clone(cur);
+        ["actual", "planned", "names", "done"].forEach(k => { m[k] = m[k] || {}; Object.keys(d[k]).forEach(id => { if (!own(m[k], id)) m[k][id] = d[k][id]; }); });
+        S.days.set(d.date, m);
+      });
+    }
+    store.saveDay();
+    pendingRestore = null; $("#restore-box").hidden = true; $("#restore-file").value = "";
+    render(); toast(mode === "replace" ? "Backup restored." : "Backup merged into your data.");
+  }
+  function initBackup() {
+    $("#restore-file").addEventListener("change", e => { const f = e.target.files[0]; if (f) chooseRestoreFile(f); });
+    updateBackupInfo();
+  }
+
   /* ---------- model ---------- */
   const isScheduled = (t, wd) => (t.days || ALL).includes(wd);
   function spentFor(id, date) {
@@ -482,6 +579,7 @@
     ["today", "week"].forEach(v => $("#tab-" + v).setAttribute("aria-selected", String(S.view === v)));
     $("#editor").hidden = S.view !== "today" || !S.ready;
     $("#alerts").hidden = S.view !== "today" || !S.ready;
+    $("#backup").hidden = !S.ready;
     syncAlert();
     S.view === "today" ? renderToday() : renderWeek();
   }
@@ -505,6 +603,11 @@
       case "example": loadExamples(); break;
       case "export": exportCsv(); break;
       case "dismiss": hideAlert(); break;
+      case "backup": downloadBackup(); break;
+      case "restore-pick": $("#restore-file").click(); break;
+      case "restore-replace": applyRestore("replace"); break;
+      case "restore-merge": applyRestore("merge"); break;
+      case "restore-cancel": pendingRestore = null; $("#restore-box").hidden = true; $("#restore-file").value = ""; break;
     }
   });
   document.addEventListener("change", e => { if (e.target.id === "csv-sep") S.csvSep = e.target.value; });
@@ -517,6 +620,7 @@
   /* ---------- boot ---------- */
   buildEditor();
   initAlertOptions();
+  initBackup();
   loadRunning();
   store = localStore();
   S.ready = true;
