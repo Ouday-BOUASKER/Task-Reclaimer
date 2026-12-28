@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+### Added
+- Download backup: saves all tasks and history as a JSON file
+- Restore from file, with a choice to replace current data or merge the backup into it
+- Backups are validated and cleaned before use, so a damaged or hand-edited file cannot break the app
+- "Last backup" date shown in the Backup and restore panel
+
 ## [0.3.0] - 2026-12-25
 
 ### Added
