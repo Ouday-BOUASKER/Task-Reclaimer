@@ -12,7 +12,6 @@ Task Reclaimer compares **planned** time with **actual** time. Tasks that run ov
 - Daily summary: budgeted, spent, leaked, reclaimed
 - Weekly view: budget vs. actual chart, biggest leak, per-task table
 - Budget alerts: banner, sound and optional desktop notification when a task reaches its budget
-- JSON backup and restore (replace or merge)
 - CSV export of the last 7 days (one row per day and task)
 - Light and dark themes (follows your system setting)
 - No build step, no dependencies, no account. Data stays in your browser (`localStorage`).
@@ -45,7 +44,7 @@ CHANGELOG.md          release history
 
 ## Data and privacy
 
-Everything is stored in your browser's `localStorage` under the keys `tr.data` (tasks and history) and `tr.running` (the active timer). Clearing site data deletes it, so use **Download backup** in the Backup and restore panel to keep a copy and **Restore from file** to load it into any browser. Use **Export CSV** on the Week tab to download the last 7 days.
+Everything is stored in your browser's `localStorage` under the keys `tr.data` (tasks and history) and `tr.running` (the active timer). Clearing site data deletes it. Use **Export CSV** on the Week tab to download the last 7 days.
 
 ## Roadmap
 
@@ -54,7 +53,7 @@ Everything is stored in your browser's `localStorage` under the keys `tr.data` (
 - [ ] Reorder tasks
 - [x] Alert when a task reaches its budget
 - [ ] Monthly trend view
-- [x] JSON backup and restore
+- [ ] JSON backup and restore
 
 ## License
 
