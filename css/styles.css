@@ -183,7 +183,6 @@ select { background: var(--surface-2); border: 1px solid var(--line); border-rad
 .alertbar .btns { margin-top: 0; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
-.restore { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .foot { font-size: 13px; color: var(--muted); }
 #toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
