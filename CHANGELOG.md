@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-31
+
+### Added
+- Automated tests (Node's built-in test runner, no dependencies) for time formatting, CSV building and backup validation
+- `Tests` workflow that runs the tests on every pull request and on pushes to `main`
+- `package.json` with an `npm test` script
+- Screenshot slot in the README (`docs/screenshot.png`)
+
+### Changed
+- Pure helper code moved from `js/app.js` into `js/core.js` so it can be tested; behavior is unchanged
+- GitHub Pages workflow now uses `actions/checkout@v5` and `actions/configure-pages@v6`, which run on Node 24 and clear the Node.js 20 warning
+
 ## [0.4.0] - 2026-12-28
 
 ### Added

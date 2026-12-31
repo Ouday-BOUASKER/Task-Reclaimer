@@ -2,6 +2,8 @@
 
 Set a time budget for each recurring task, run a timer while you work, and see where your hours go.
 
+![Task Reclaimer showing a running timer, daily summary and task list](docs/screenshot.png)
+
 Task Reclaimer compares **planned** time with **actual** time. Tasks that run over show up as *leaked* time. Tasks you finish under budget show up as *reclaimed* time. A weekly view ranks your tasks so you can see which ones keep running over.
 
 ## Features
@@ -38,10 +40,23 @@ python3 -m http.server 8000
 ```
 index.html            page markup
 css/styles.css        design tokens, layout, light and dark themes
-js/app.js             state, timer, storage, views
-.github/workflows/    GitHub Pages deployment
+js/core.js            pure helpers: time formatting, CSV building, backup validation
+js/app.js             state, timer, alerts, storage, views
+tests/                automated tests for js/core.js
+package.json          npm test script
+.github/workflows/    GitHub Pages deployment and test runs
 CHANGELOG.md          release history
 ```
+
+## Tests
+
+The helper code in `js/core.js` is covered by tests that need no installs. With Node 20 or newer:
+
+```bash
+node --test
+```
+
+The same tests run automatically on every pull request through GitHub Actions.
 
 ## Data and privacy
 

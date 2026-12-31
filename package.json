@@ -1,0 +1,10 @@
+{
+  "name": "task-reclaimer",
+  "version": "0.4.1",
+  "private": true,
+  "description": "Set a time budget for each recurring task, run a timer, and see where your hours go.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
+}
